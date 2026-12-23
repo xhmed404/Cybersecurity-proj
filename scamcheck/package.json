@@ -1,0 +1,21 @@
+{
+  "name": "scamcheck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "check": "node scripts/check-leaks.mjs",
+    "secrets:check": "node scripts/push-secrets.mjs --dry-run",
+    "secrets": "node scripts/push-secrets.mjs",
+    "deploy": "npx wrangler pages deploy public --project-name scamcheck",
+    "db:local": "npx wrangler d1 execute scamcheck-db --local --file=schema.sql",
+    "db:remote": "npx wrangler d1 execute scamcheck-db --remote --file=schema.sql",
+    "db:upgrade:local": "npx wrangler d1 execute scamcheck-db --local --file=upgrade.sql",
+    "db:upgrade:remote": "npx wrangler d1 execute scamcheck-db --remote --file=upgrade.sql",
+    "admin:local": "node scripts/create-admin.mjs --local",
+    "admin:remote": "node scripts/create-admin.mjs --remote",
+    "setup:local": "npm run db:local && npm run admin:local",
+    "doctor": "node scripts/doctor.mjs",
+    "reset:local": "node scripts/reset-local.mjs"
+  }
+}

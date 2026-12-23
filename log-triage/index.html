@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log Triage Tool</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1c2330;--mut:#5d6677;--card:#fff;--bd:#d5d9e0;--hi:#b3261e;--me:#9a5b00;--lo:#2e6b3a;--ac:#1f4fd8}
+@media(prefers-color-scheme:dark){:root{--bg:#12161d;--fg:#e6e9ef;--mut:#9aa3b2;--card:#1b212b;--bd:#323a48;--hi:#f2837c;--me:#e8b04a;--lo:#7fc58c;--ac:#7da2ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}
+p.sub{color:var(--mut);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px}
+textarea{width:100%;min-height:190px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:10px}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+input[type=text],input[type=number]{width:100%;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--bd);background:var(--card);color:var(--fg);cursor:pointer}
+button.go{background:var(--ac);color:#fff;border-color:var(--ac)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.sum{display:flex;gap:10px;flex-wrap:wrap}
+.pill{padding:6px 12px;border-radius:999px;border:1px solid var(--bd);font-weight:600}
+.High{color:var(--hi)}.Medium{color:var(--me)}.Low{color:var(--lo)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--bd);vertical-align:top}
+.tl{border-left:2px solid var(--bd);margin-left:6px;padding-left:16px}
+.tl div{margin:0 0 14px;position:relative}
+.tl div::before{content:"";position:absolute;left:-23px;top:6px;width:10px;height:10px;border-radius:50%;background:currentColor}
+.small{color:var(--mut);font-size:13px}
+@media(max-width:600px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Log Triage Tool</h1>
+<p class="sub">Paste a log (CSV), run the detection rules, and get a severity-ranked timeline. Runs entirely in your browser. Use synthetic data only.</p>
+
+<div class="card">
+<label for="log">Log (columns: time, source_ip, account, event, result)</label>
+<textarea id="log" spellcheck="false"></textarea>
+<div class="row">
+<div><label for="dorm">Dormant accounts (comma separated, optional)</label><input type="text" id="dorm" placeholder="e.g. old.admin, s2019001"></div>
+<div><label for="rate">High request rate: flag at or above this many requests</label><input type="number" id="rate" value="20" min="1"></div>
+</div>
+<div class="btns">
+<button class="go" id="run">Analyse log</button>
+<button id="sample">Load sample (02A log sheet)</button>
+<input type="file" id="file" accept=".csv,.txt,.log" aria-label="Upload log file">
+</div>
+</div>
+
+<div id="out" hidden>
+<h2>Summary</h2><div class="sum" id="sum"></div>
+<h2>All events</h2><div class="card wrap"><table id="tbl"></table></div>
+<h2>Timeline of flagged events</h2><div class="card"><div class="tl" id="tl"></div></div>
+<div class="btns"><button id="dlcsv">Download CSV</button><button id="dlhtml">Download HTML report</button></div>
+</div>
+
+<h2>Rules used</h2>
+<div class="card small">
+1. Several failed logins followed by a success on the same account (High).<br>
+2. A login on a dormant account, an unrecognised device, or at an unusual hour (00:00 to 05:00).<br>
+3. Injection strings, or a request rate at or above the limit from one source (High / Medium).
+</div>
+</main>
+
+<script>
+const SAMPLE=`time,source_ip,account,event,result
+03:02,192.168.10.31,s2022087,Login (portal),SUCCESS
+06:58,10.0.5.30,svc-backup,Read /results/ (scheduled job),SUCCESS
+08:10,192.168.10.22,s2023114,Login (portal),SUCCESS
+08:13,203.0.113.45,admin.registrar,Login x3 within 40 s,FAIL
+08:16,203.0.113.45,admin.registrar,"Login, unrecognised device",SUCCESS
+08:20,203.0.113.45,admin.registrar,GET /results/export?term=Fall2025,200 OK
+08:22,198.51.100.7,(none),"40 requests in 10 s: GET /search?q=' OR '1'='1",500 ERROR
+08:27,10.0.5.10,(server),Portal response time 4800 ms (normal 300 ms),WARN
+08:30,192.168.10.23,s2023099,Login (portal),SUCCESS`;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RANK={High:3,Medium:2,Low:1};
+let results=[];
+
+function parseCSV(t){
+  const rows=[];let r=[],c='',q=false;
+  for(let i=0;i<t.length;i++){
+    const ch=t[i];
+    if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch=='"')q=true;
+    else if(ch==','){r.push(c);c=''}
+    else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&t[i+1]=='\n')i++;r.push(c);c='';if(r.some(x=>x.trim()))rows.push(r);r=[]}
+    else c+=ch;
+  }
+  r.push(c);if(r.some(x=>x.trim()))rows.push(r);
+  return rows;
+}
+
+function analyse(text,dormant,rateLimit){
+  const rows=parseCSV(text);
+  if(rows[0]&&/^time$/i.test(rows[0][0].trim()))rows.shift();
+  const ev=rows.map((r,i)=>({n:'E'+(i+1),time:(r[0]||'').trim(),ip:(r[1]||'').trim(),acct:(r[2]||'').trim(),text:(r[3]||'').trim(),res:(r[4]||'').trim(),sev:'',why:[]}));
+  const fails={};
+  const inj=/'\s*or\s*'|union\s+select|<script|\.\.\/|;\s*drop\s|--\s/i;
+  const flag=(e,sev,why)=>{e.why.push(why);if(RANK[sev]>(RANK[e.sev]||0))e.sev=sev};
+  for(const e of ev){
+    const login=/login/i.test(e.text);
+    if(login&&/fail/i.test(e.res)){
+      const n=+((e.text.match(/[×x]\s*(\d+)/i)||[0,1])[1]);
+      fails[e.acct]=(fails[e.acct]||0)+n;
+      if(fails[e.acct]>=3)flag(e,'Medium',fails[e.acct]+' failed logins on '+e.acct);
+    }
+    if(login&&/success/i.test(e.res)){
+      if((fails[e.acct]||0)>=3)flag(e,'High','Success after '+fails[e.acct]+' failed logins (possible password guessing)');
+      fails[e.acct]=0;
+      if(dormant.includes(e.acct.toLowerCase()))flag(e,'High','Login on a dormant account');
+      if(/unrecogni[sz]ed/i.test(e.text))flag(e,'Medium','Login from an unrecognised device');
+      const h=parseInt(e.time.split(':')[0],10);
+      if(h>=0&&h<5)flag(e,'Low','Login at an unusual hour');
+    }
+    if(inj.test(e.text))flag(e,'High','Injection string in request');
+    const m=e.text.match(/(\d+)\s*requests?\s*in\s*(\d+)\s*s/i);
+    if(m&&+m[1]>=rateLimit)flag(e,'Medium',m[1]+' requests in '+m[2]+' s from '+e.ip+' (high rate)');
+  }
+  return ev;
+}
+
+function render(){
+  const flagged=results.filter(e=>e.sev).sort((a,b)=>a.time.localeCompare(b.time));
+  const count=s=>results.filter(e=>e.sev==s).length;
+  $('sum').innerHTML=`<span class="pill">${results.length} events</span><span class="pill High">${count('High')} High</span><span class="pill Medium">${count('Medium')} Medium</span><span class="pill Low">${count('Low')} Low</span>`;
+  $('tbl').innerHTML='<tr><th>#</th><th>Time</th><th>Source IP</th><th>Account</th><th>Event</th><th>Result</th><th>Severity</th><th>Reason</th></tr>'+
+    results.map(e=>`<tr><td>${esc(e.n)}</td><td>${esc(e.time)}</td><td>${esc(e.ip)}</td><td>${esc(e.acct)}</td><td>${esc(e.text)}</td><td>${esc(e.res)}</td><td class="${e.sev}"><b>${e.sev||'None'}</b></td><td>${esc(e.why.join('; '))}</td></tr>`).join('');
+  $('tl').innerHTML=flagged.length?flagged.map(e=>`<div class="${e.sev}"><b>${esc(e.time)} (${esc(e.n)}) ${e.sev}</b><br><span style="color:var(--fg)">${esc(e.why.join('; '))}</span><br><span class="small">${esc(e.ip)} / ${esc(e.acct)}</span></div>`).join(''):'<p class="small">No events flagged.</p>';
+  $('out').hidden=false;
+}
+
+function download(name,type,content){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type}));
+  a.download=name;a.click();URL.revokeObjectURL(a.href);
+}
+
+$('sample').onclick=()=>{$('log').value=SAMPLE};
+$('file').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{$('log').value=t})};
+$('run').onclick=()=>{
+  const t=$('log').value.trim();
+  if(!t){$('log').focus();return}
+  const dormant=$('dorm').value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+  results=analyse(t,dormant,+$('rate').value||20);
+  render();
+};
+$('dlcsv').onclick=()=>{
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const body=results.filter(e=>e.sev).sort((a,b)=>a.time.localeCompare(b.time)).map(e=>[e.time,e.n,e.ip,e.acct,e.text,e.res,e.sev,e.why.join('; ')].map(q).join(','));
+  download('triage-report.csv','text/csv',['time,event,source_ip,account,detail,result,severity,reason',...body].join('\n'));
+};
+$('dlhtml').onclick=()=>{
+  const rows=results.filter(e=>e.sev).sort((a,b)=>a.time.localeCompare(b.time)).map(e=>`<tr><td>${esc(e.time)}</td><td>${esc(e.n)}</td><td>${esc(e.ip)}</td><td>${esc(e.acct)}</td><td>${esc(e.sev)}</td><td>${esc(e.why.join('; '))}</td></tr>`).join('');
+  download('triage-report.html','text/html','<!DOCTYPE html><meta charset="utf-8"><title>Triage report</title><style>body{font-family:sans-serif;padding:20px}table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:6px 10px;text-align:left}</style><h1>Triage report</h1><table><tr><th>Time</th><th>Event</th><th>IP</th><th>Account</th><th>Severity</th><th>Reason</th></tr>'+rows+'</table>');
+};
+</script>
+</body>
+</html>

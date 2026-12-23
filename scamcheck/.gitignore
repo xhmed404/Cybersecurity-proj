@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+.dev.vars*
+.admin-seed.sql
+node_modules
+.wrangler

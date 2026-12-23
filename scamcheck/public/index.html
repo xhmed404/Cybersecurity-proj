@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScamCheck: Message and Link Checker</title>
+<style>
+:root{--bg:#f3f5f8;--fg:#17212b;--mut:#566474;--card:#fff;--bd:#d9dee5;--hd:#0f2a44;--ac:#0b5cad;--red:#b3261e;--amb:#9a5b00;--grn:#1f6b3b}
+@media(prefers-color-scheme:dark){:root{--bg:#10151b;--fg:#e7ebf0;--mut:#9aa7b5;--card:#1a212a;--bd:#2f3a47;--hd:#0a1827;--ac:#6aa8f0;--red:#f2837c;--amb:#e8b04a;--grn:#7fc58c}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--hd);color:#fff}
+.bar{max-width:960px;margin:0 auto;padding:16px;display:flex;align-items:center;gap:12px}
+.bar svg{flex:none}
+.bar b{font-size:20px;letter-spacing:.2px}
+.hbtns{margin-left:auto;display:flex;align-items:center;gap:8px;min-width:0}
+.hbtns button{padding:8px 14px;font-size:14px}
+.hbtns .ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)}
+.hbtns #who{color:#b9c7d6;font-size:14px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rules{list-style:none;margin:10px 0 0;padding:0;font-size:13px;color:var(--mut)}
+.rules li{margin:2px 0}
+.rules li::before{content:"\25CB  "}
+.rules li.ok{color:var(--grn)}
+.rules li.ok::before{content:"\2713  "}
+main{max-width:960px;margin:0 auto;padding:28px 16px 110px}
+h1{font-size:32px;line-height:1.2;margin:0 0 8px;letter-spacing:-.3px}
+h2{font-size:22px;margin:0 0 12px}
+.lead{color:var(--mut);max-width:62ch;margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:18px}
+label{font-weight:600;display:block;margin-bottom:8px}
+textarea{width:100%;min-height:160px;padding:12px;font:16px/1.5 system-ui,sans-serif;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:8px;resize:vertical}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{font:600 15px system-ui,sans-serif;padding:10px 18px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);cursor:pointer}
+button.go{background:var(--ac);color:#fff;border-color:var(--ac)}
+@media(prefers-color-scheme:dark){button.go{color:#08121d}}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 24px;padding:0;list-style:none}
+.steps li{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;font-size:14px;color:var(--mut)}
+.steps b{display:block;color:var(--fg);font-size:15px}
+.verdict{border:2px solid var(--bd);border-radius:12px;padding:18px;margin-top:22px;background:var(--card)}
+.verdict h2{margin:0 0 4px;font-size:24px}
+.bad{border-color:var(--red)}.bad h2{color:var(--red)}
+.warn{border-color:var(--amb)}.warn h2{color:var(--amb)}
+.ok{border-color:var(--grn)}.ok h2{color:var(--grn)}
+.meter{height:10px;background:var(--bd);border-radius:5px;margin-top:12px;overflow:hidden}
+.meter i{display:block;height:100%;background:currentColor}
+#result h3{font-size:18px;margin:24px 0 10px}
+.find{border-left:4px solid var(--amb);padding:2px 0 2px 12px;margin:0 0 14px}
+.find b{display:block}.find span{color:var(--mut);font-size:14.5px}
+.find code{font:13.5px ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--bd);padding:1px 5px;border-radius:4px;word-break:break-all}
+ol{padding-left:22px}li{margin-bottom:6px}
+section.know{margin-top:44px}
+.khead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.khead h2{margin:0}
+.kctl{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13.5px}
+.kone{padding:24px}
+input[type=password],input[type=text]{width:100%;padding:11px 12px;font:16px system-ui,sans-serif;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:8px}
+input:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.chk{display:flex;align-items:center;gap:8px;font-weight:400;margin:12px 0 0}
+.small{color:var(--mut);font-size:13.5px;margin:10px 0 0}
+.apinote{color:var(--mut);font-size:14px;margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{font-size:13px;font-weight:600;padding:4px 12px;border-radius:999px;background:var(--bg);border:1px solid var(--bd)}
+.chip.red{color:var(--red)}.chip.amb{color:var(--amb)}.chip.grn{color:var(--grn)}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+.dot.red{background:var(--red)}.dot.amb{background:var(--amb)}.dot.grn{background:var(--grn)}
+.flag{font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.flag.red{color:var(--red)}.flag.amb{color:var(--amb)}.flag.grn{color:var(--grn)}
+.lk{border:1px solid var(--bd);border-left-width:5px;border-radius:12px;padding:12px 14px;margin:0 0 12px;background:var(--card)}
+.lk.red{border-left-color:var(--red)}.lk.amb{border-left-color:var(--amb)}.lk.grn{border-left-color:var(--grn)}
+.lk .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lk .host{font-weight:700;word-break:break-all}
+.lk .sum{color:var(--mut);font-size:14.5px;margin:6px 0 0}
+.lk .liv{color:var(--mut);font-size:13px;margin:4px 0 0}
+.lk details{margin-top:8px}
+.lk summary{cursor:pointer;color:var(--ac);font-size:14px;font-weight:600}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0;font-size:14px}
+.facts dt{color:var(--mut)}.facts dd{margin:0;word-break:break-all}
+.wd{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--bd)}
+.wd .why{display:block;color:var(--mut);font-size:14px}
+.legend{color:var(--mut);font-size:13px;margin:0 0 10px}
+.kone h3{font-size:22px;margin:4px 0 8px}
+.kone p{font-size:17px;color:var(--fg);margin:0 0 20px;max-width:60ch}
+.kctl button{padding:8px 14px}
+.badge{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--in);color:var(--ac);margin-left:8px;vertical-align:middle}
+#adminbox{margin-top:30px}
+#adminbox h3{font-size:16px;margin:18px 0 8px}
+.urow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd)}
+.mini{padding:6px 12px;font-size:13px}
+.tw{overflow-x:auto}
+#alog{width:100%;border-collapse:collapse;font-size:13px}
+#alog th{text-align:left;color:var(--mut);font-weight:600}
+#alog th,#alog td{padding:6px 8px;border-top:1px solid var(--bd);vertical-align:top;word-break:break-word}
+#alog tr.no td{color:var(--red)}
+.authbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 22px}
+#who{color:var(--mut);font-size:14.5px}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal[hidden]{display:none}
+.mbox{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:22px;width:min(400px,100%);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.mbox h2{margin:14px 0 12px}
+.mtabs{display:flex;gap:6px}
+.mtabs button{flex:1;padding:8px;border-radius:8px}
+.mtabs button.on{background:var(--hd);color:#fff;border-color:var(--hd)}
+.aerr{color:var(--red);font-size:14px;min-height:20px;margin:10px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.grid .card{padding:16px}
+.grid h3{font-size:16px;margin:0 0 6px}
+.grid p{margin:0;color:var(--mut);font-size:14.5px}
+.num{display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;border-radius:50%;background:var(--ac);color:#fff;font-size:13px;font-weight:700;margin-bottom:8px}
+@media(prefers-color-scheme:dark){.num{color:#08121d}}
+footer{max-width:960px;margin:0 auto;padding:0 16px 40px;color:var(--mut);font-size:13.5px}
+#tipbtn{position:fixed;left:16px;bottom:16px;z-index:10;box-shadow:0 2px 10px rgba(0,0,0,.18);background:var(--hd);color:#fff;border-color:var(--hd);border-radius:999px;padding:12px 20px}
+#tip{position:fixed;left:16px;bottom:72px;z-index:10;width:min(340px,calc(100vw - 32px));background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+#tip[hidden]{display:none}
+#tip small{color:var(--mut)}
+#tip p{margin:6px 0 12px;font-size:15.5px}
+#tip .btns{margin:0}
+@media(max-width:640px){.steps{grid-template-columns:1fr}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M8.5 12l2.5 2.5L15.5 10" stroke-linecap="round"/></svg>
+<b>ScamCheck</b>
+<div class="hbtns"><button type="button" id="signupbtn" class="ghost">Sign up</button><button class="go" type="button" id="loginbtn">Log in</button><span id="who" hidden></span><button type="button" id="logoutbtn" class="ghost" hidden>Log out</button></div>
+</div></header>
+
+<main>
+<h1>Check a suspicious message in seconds</h1>
+<p class="lead">Paste an email, text message or link. ScamCheck looks for common scam signs and explains each one in plain words, with a clear red, amber or green flag for every link.</p>
+
+<ul class="steps">
+<li><b>1. Paste</b>The message or just the link.</li>
+<li><b>2. Check</b>It is scanned against known scam signs.</li>
+<li><b>3. Act</b>Get a verdict and clear next steps.</li>
+</ul>
+
+<div class="card">
+<label for="msg">Message or link to check</label>
+<textarea id="msg" spellcheck="false" placeholder="Paste the whole message, or just the link"></textarea>
+<div class="btns">
+<button class="go" id="check">Check it</button>
+<button id="ex1">Example: scam message</button>
+<button id="ex2">Example: normal message</button>
+</div>
+</div>
+
+<div id="result" aria-live="polite"></div>
+
+<section class="card" id="adminbox" hidden>
+<div class="khead"><h2>Admin panel</h2><div class="kctl"><button type="button" id="adminrefresh">Refresh</button></div></div>
+<h3>Users</h3>
+<div id="ulist"></div>
+<h3>Recent activity</h3>
+<div class="tw"><table id="alog"></table></div>
+<p class="err" id="aerr2" role="alert"></p>
+<p class="note">This panel is visible to administrators only.</p>
+</section>
+
+<section class="know" id="know">
+<div class="khead">
+<h2>25 things worth knowing about scams</h2>
+<div class="kctl"><span id="setn"></span><button id="kprev" type="button">Previous</button><button class="go" id="newset" type="button">Next tip</button></div>
+</div>
+<div id="kgrid" aria-live="polite"></div>
+</section>
+</main>
+
+<footer>ScamCheck gives guidance, not a guarantee. A message with no warning signs can still be a scam, so if you are unsure, contact the company using a phone number or website you already trust. Your message stays in your browser; only web links are sent for a live check, and only when you are logged in. Example messages are fictional.</footer>
+
+<div id="modal" class="modal" hidden>
+<div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+<div class="mtabs"><button type="button" id="tablogin" class="on">Log in</button><button type="button" id="tabreg">Sign up</button></div>
+<h2 id="mtitle">Log in</h2>
+<form id="authform" novalidate>
+<label for="au">Email address</label>
+<input id="au" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="you@example.com">
+<label for="ap" style="margin-top:12px">Password</label>
+<input id="ap" type="password" autocomplete="current-password" maxlength="128">
+<ul id="pwrules" class="rules" hidden aria-live="polite"><li data-r="len">At least 12 characters</li><li data-r="low">A lowercase letter</li><li data-r="up">An uppercase letter</li><li data-r="num">A number</li><li data-r="sym">A symbol, like ! ? # $ %</li></ul>
+<div id="invwrap" hidden><label for="ai" style="margin-top:12px">Invite code</label><input id="ai" type="text" autocomplete="off" spellcheck="false"></div>
+<p id="aerr" class="aerr" role="alert"></p>
+<div class="btns"><button class="go" type="submit" id="asubmit">Log in</button><button type="button" id="aclose">Cancel</button></div>
+</form>
+<p class="small" id="ahint"></p>
+</div>
+</div>
+
+<button id="tipbtn" aria-expanded="false" aria-controls="tip">Security tip</button>
+<div id="tip" role="dialog" aria-label="Security tip" hidden>
+<small id="tipn"></small>
+<p id="tiptext"></p>
+<div class="btns"><button class="go" id="tipnext">Next tip</button><button id="tipclose">Close</button></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const RULES=[
+ {pts:2,t:'It pressures you to act fast',w:'Scammers rush you so you do not stop and think.',re:/\b(urgent(ly)?|immediately|act now|within \d+ (hours?|minutes?)|last warning|final notice|expires? (today|soon)|verify now)\b/i},
+ {pts:3,t:'It asks for private information',w:'Real companies never ask for passwords, PINs or codes by message.',re:/\b(password|passcode|pin( code)?|otp|one[- ]time (code|password)|cvv|card number|bank details|account number|cnic|social security|ssn|login details)\b/i},
+ {pts:1,t:'It threatens something bad',w:'Fear is used to make you click without checking.',re:/\b(suspended|locked|disabled|closed|terminated|legal action|penalty|will be blocked)\b/i},
+ {pts:2,t:'It offers a prize or easy money',w:'If you did not enter a contest, you did not win one.',re:/\b(you('ve| have)? won|winner|lottery|free gift|gift card|claim your (prize|reward)|congratulations)\b/i},
+ {pts:1,t:'It does not use your name',w:'Scams are sent to many people, so greetings are generic.',re:/\bdear (customer|user|member|client|account holder|sir\/madam)\b/i},
+ {pts:2,t:'It mentions a risky attachment',w:'Files like .exe or .zip, or a request to enable macros, can install harmful software.',re:/\b[\w-]+\.(exe|scr|js|bat|zip|iso)\b|enable (macros|content)/i}
+];
+const SHORT=['bit.ly','tinyurl.com','t.co','goo.gl','is.gd','cutt.ly','rb.gy','ow.ly','shorturl.at'];
+const BRANDS={paypal:['paypal.com'],google:['google.com','gmail.com'],microsoft:['microsoft.com','live.com','office.com'],apple:['apple.com','icloud.com'],amazon:['amazon.com'],facebook:['facebook.com'],instagram:['instagram.com'],netflix:['netflix.com'],whatsapp:['whatsapp.com']};
+
+function checkLink(u){
+  const out=[];
+  const explicit=/^https?:/i.test(u);
+  let url;
+  try{url=new URL(explicit?u:'http://'+u)}catch(e){return [{pts:1,t:'The link looks broken or odd',w:'Links that are hard to read are often hiding something.',f:u}]}
+  const host=url.hostname.toLowerCase();
+  const add=(pts,t,w)=>out.push({pts,t,w,f:u});
+  if(explicit&&url.protocol==='http:')add(1,'The link is not encrypted','It starts with http instead of https, so your data is not protected.');
+  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(host))add(3,'The link uses a number instead of a name','Real companies use their own website name, not a string of numbers.');
+  if(SHORT.includes(host))add(2,'The link is shortened','A short link hides where it really goes.');
+  if(url.username)add(3,'The link hides its real destination','Text before an @ sign can make a link look like a trusted site when it is not.');
+  if(host.includes('xn--'))add(3,'The link uses look-alike characters','Special characters can imitate a real site name.');
+  if(/\.(zip|xyz|top|click|work|loan|gq|tk|ml|cf|monster|support)$/.test(host))add(2,'The link ends in an address type often used in scams','Cheap endings like this are popular with scammers.');
+  if(host.split('.').length>=5||(host.match(/-/g)||[]).length>=3)add(1,'The link is long and tangled','Many dots or dashes are used to make a fake address look real.');
+  const norm=host.replace(/1/g,'l').replace(/0/g,'o').replace(/3/g,'e').replace(/5/g,'s');
+  for(const [b,doms] of Object.entries(BRANDS)){
+    if(norm.includes(b)&&!doms.some(d=>host===d||host.endsWith('.'+d))){add(3,'The link pretends to be '+b[0].toUpperCase()+b.slice(1),'The site name contains "'+b+'" but it is not their real website ('+doms[0]+').');break}
+  }
+  return out;
+}
+
+function analyse(text){
+  const t=text.trim();
+  const msgFinds=[],linkFinds=[];
+  for(const r of RULES){const m=t.match(r.re);if(m)msgFinds.push({pts:r.pts,t:r.t,w:r.w,f:m[0]})}
+  let links=t.match(/(https?:\/\/[^\s<>"')]+|www\.[^\s<>"')]+)/gi)||[];
+  if(!links.length&&!/\s/.test(t)&&t.includes('.'))links=[t];
+  let linkPts=0;
+  for(const u of [...new Set(links)].slice(0,5)){
+    let p=0;
+    for(const f of checkLink(u)){const use=Math.min(f.pts,Math.max(0,4-p));p+=use;linkPts+=use;linkFinds.push(f)}
+  }
+  const score=msgFinds.reduce((a,f)=>a+f.pts,0)+Math.min(linkPts,6);
+  return {words:msgFinds,linkFinds,score,links:[...new Set(links)].slice(0,5)};
+}
+
+async function liveCheck(links){
+  try{
+    const r=await fetch('/api/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({links})});
+    if(r.status===401)return{needLogin:true};
+    if(r.status===429){const j=await r.json().catch(()=>({}));return{rateLimited:true,retry:j.retryAfter}}
+    if(!r.ok)return null;
+    return await r.json();
+  }catch(e){return null}
+}
+
+const norm=u=>/^https?:\/\//i.test(u)?u:'http://'+u;
+const hostOf=u=>{try{return new URL(norm(u)).hostname}catch(e){return u}};
+const flagOf=pts=>pts>=3?'red':(pts>=1?'amb':'grn');
+const FLAG_LABEL={red:'High risk',amb:'Be careful',grn:'No warnings'};
+
+function linkCard(it){
+  const reasons=it.fs.slice().sort((a,b)=>b.pts-a.pts);
+  const summary=reasons.length?reasons.slice(0,2).map(f=>f.t).join('. ')+'.':'No warning signs found in this address.';
+  const lv=it.live,short=[];
+  if(lv.vt&&lv.vt!=='pending')short.push('VirusTotal: '+(lv.vt.mal+lv.vt.sus)+' of '+lv.vt.total+' engines flag it');
+  if(lv.vt==='pending')short.push('VirusTotal: still scanning');
+  if(lv.gsb)short.push('Google Safe Browsing: '+(lv.gsb==='clear'?'no threats listed':'listed as dangerous'));
+  const explicit=/^https?:/i.test(it.u);
+  const conn=!explicit?'Not shown in the link':(/^https:/i.test(it.u)?'Encrypted (https)':'Not encrypted (http)');
+  const facts='<dl class="facts"><dt>Address</dt><dd>'+esc(it.u)+'</dd><dt>Site name</dt><dd>'+esc(it.host)+'</dd><dt>Connection</dt><dd>'+esc(conn)+'</dd></dl>';
+  const detail=reasons.map(f=>'<div class="find"><b>'+esc(f.t)+'</b><span>'+esc(f.w)+'</span>'+(f.link?'<br><a href="'+esc(f.link)+'" target="_blank" rel="noopener noreferrer">View the VirusTotal report</a>':'')+'</div>').join('');
+  return '<div class="lk '+it.flag+'"><div class="top"><span class="dot '+it.flag+'" aria-hidden="true"></span><span class="host">'+esc(it.host)+'</span><span class="flag '+it.flag+'">'+FLAG_LABEL[it.flag]+'</span></div>'+
+    '<p class="sum">'+esc(summary)+'</p>'+(short.length?'<p class="liv">'+esc(short.join(' · '))+'</p>':'')+
+    '<details><summary>See details</summary>'+facts+(detail||'<p class="note">The built-in checks found nothing unusual about this address.</p>')+'</details></div>';
+}
+
+async function show(text){
+  if(!text.trim()){$('msg').focus();return}
+  const a=analyse(text);
+  const {words,links}=a;
+  const lfinds=[...a.linkFinds];
+  let score=a.score,loginHint=false;
+  const notes=[],live={};
+  if(links.length&&!(me&&me.user)){
+    notes.push('Live reputation checks are off. Log in to add VirusTotal and Google Safe Browsing results.');loginHint=true;
+  }else if(links.length){
+    $('result').innerHTML='<p class="apinote">Running live reputation checks. This can take several seconds...</p>';
+    const d=await liveCheck(links);
+    if(d&&d.needLogin){me=null;renderAuth();notes.push('Your session ended. Please log in again to use live checks.');loginHint=true}
+    else if(d&&d.rateLimited)notes.push('You have reached the limit of 5 link checks per minute. Please try again in '+(d.retry||60)+' seconds.');
+    else if(!d||(!d.services.virustotal&&!d.services.safebrowsing))notes.push('Live reputation checks are unavailable right now. These results come from our built-in checks only.');
+    else{
+      const vtd=d.virustotal;
+      if(vtd){
+        for(const v of vtd.results||[]){
+          const k=norm(v.url);live[k]=live[k]||{};
+          if(v.pending){live[k].vt='pending';continue}
+          const st=v.stats,mal=st.malicious||0,sus=st.suspicious||0;
+          const total=mal+sus+(st.harmless||0)+(st.undetected||0);
+          const link=v.id?'https://www.virustotal.com/gui/url/'+v.id:'';
+          live[k].vt={mal,sus,total};
+          if(mal>=3){lfinds.push({pts:6,t:'VirusTotal: '+mal+' security engines flag this link as malicious',w:'VirusTotal combines the verdicts of many security vendors. Several of them list this address as dangerous.',f:v.url,link});score+=6}
+          else if(mal+sus>=1){lfinds.push({pts:3,t:'VirusTotal: '+(mal+sus)+' security engine'+((mal+sus)>1?'s':'')+' flag this link',w:'A small number of vendors consider it malicious or suspicious. It could be a false alarm, so treat it with care.',f:v.url,link});score+=3}
+        }
+        if(vtd.error)notes.push('VirusTotal could not be reached for some links.');
+        if(links.length>2)notes.push('VirusTotal checked only the first 2 links, because free accounts have a rate limit.');
+      }
+      const g=d.safebrowsing;
+      if(g){
+        if(g.error)notes.push('Google Safe Browsing could not be reached right now.');
+        else{
+          for(const l of links){const k=norm(l);live[k]=live[k]||{};live[k].gsb='clear'}
+          for(const m of g.matches||[]){const k=norm(m.url);live[k]=live[k]||{};live[k].gsb='flagged';lfinds.push({pts:6,t:'Google Safe Browsing flags this link',w:'This address is on Google\u2019s list of dangerous sites ('+m.type+').',f:m.url});score+=6}
+        }
+      }
+    }
+  }
+
+  const items=links.map(u=>{const k=norm(u);const fs=lfinds.filter(f=>norm(f.f)===k);return{u,k,host:hostOf(u),fs,flag:flagOf(fs.reduce((x,f)=>x+f.pts,0)),live:live[k]||{}}});
+  const red=items.filter(i=>i.flag==='red').length+words.filter(f=>f.pts>=3).length;
+  const amb=items.filter(i=>i.flag==='amb').length+words.filter(f=>f.pts<3).length;
+  const clear=items.filter(i=>i.flag==='grn').length;
+
+  let cls,head,sum;
+  if(score>=6){cls='bad';head='Likely a scam';sum='Several strong warning signs. Do not click, reply or call any number in it.'}
+  else if(score>=3){cls='warn';head='Suspicious';sum='Some warning signs. Treat it with care and check it another way before doing anything.'}
+  else{cls='ok';head='No obvious red flags';sum='Nothing clearly wrong was found, but that does not prove it is safe.'}
+  const pct=Math.min(100,Math.round(score/10*100));
+  const colour=cls=='bad'?'red':cls=='warn'?'amb':'grn';
+  const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+  let html='<div class="verdict '+cls+'" role="status"><h2>'+head+'</h2><div>'+sum+'</div><div class="meter" style="color:var(--'+colour+')"><i style="width:'+Math.max(pct,4)+'%"></i></div><div class="chips">'+
+    (red?'<span class="chip red">'+plural(red,'red flag')+'</span>':'')+(amb?'<span class="chip amb">'+plural(amb,'caution')+'</span>':'')+
+    (clear?'<span class="chip grn">'+plural(clear,'link')+' with no warnings</span>':'')+
+    (!red&&!amb&&!clear?'<span class="chip grn">No warning signs found</span>':'')+'</div></div>';
+  if(notes.length)html+='<p class="apinote">'+notes.map(esc).join(' ')+(loginHint?' <button type="button" class="mini" data-act="login">Log in</button>':'')+'</p>';
+
+  if(items.length){
+    html+='<h3>Links in this message</h3><p class="legend">Red means high risk, amber means be careful, green means no warnings were found.</p>'+items.map(linkCard).join('');
+  }
+  const bare=!/\s/.test(text.trim());
+  if(words.length){
+    html+='<h3>Message wording</h3>'+words.map(f=>{const c=f.pts>=3?'red':'amb';return '<div class="wd"><span class="dot '+c+'" aria-hidden="true"></span><div><b>'+esc(f.t)+'</b> <span class="flag '+c+'">'+(c==='red'?'Red flag':'Caution')+'</span><span class="why">'+esc(f.w)+'</span><span class="why">Found: <code>'+esc(f.f)+'</code></span></div></div>'}).join('');
+  }else if(!bare){
+    html+='<h3>Message wording</h3><div class="wd"><span class="dot grn" aria-hidden="true"></span><div><b>No warning wording found</b><span class="why">The text does not use pressure, threats, prizes or requests for private information.</span></div></div>';
+  }
+
+  html+='<h3>What to do</h3><ol>';
+  if(cls!='ok')html+='<li>Do not click links, open attachments or reply.</li><li>Do not share passwords, codes or card details.</li><li>Go to the company\'s website by typing the address yourself, or call a number you already trust.</li><li>Report it as spam or phishing, then delete it.</li><li>If you already clicked or entered a password: change that password now and turn on a second step (MFA) for the account.</li>';
+  else html+='<li>If you still feel unsure, contact the sender using details you already trust.</li><li>Never give passwords or one-time codes to anyone who asks.</li><li>Turn on a second step (MFA) for your important accounts.</li>';
+  html+='</ol>';
+  $('result').innerHTML=html;
+  $('result').scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('result').addEventListener('click',e=>{if(e.target.closest('[data-act=login]'))openModal('login')});
+
+let me=null,mode='login';
+async function api(path,body){
+  try{
+    const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'});
+    let data={};try{data=await r.json()}catch(e){}
+    return{ok:r.ok,status:r.status,data};
+  }catch(e){return{ok:false,status:0,data:{}}}
+}
+function renderAuth(){
+  const on=!!(me&&me.user);
+  $('loginbtn').hidden=on;$('signupbtn').hidden=on;$('logoutbtn').hidden=!on;$('who').hidden=!on;
+  if(on)$('who').textContent='Signed in as '+me.user+(me.role==='admin'?' (admin)':'');
+  const admin=on&&me.role==='admin';
+  $('adminbox').hidden=!admin;
+  if(admin)loadAdmin();
+  resetIdle();
+}
+
+/* ---- automatic sign-out after 10 minutes without activity ---- */
+let idleT=null;
+function resetIdle(){
+  clearTimeout(idleT);
+  if(me&&me.user)idleT=setTimeout(async()=>{
+    await api('/api/logout',{});me=null;await refreshMe();
+    $('result').innerHTML='<p class="apinote">You were signed out after 10 minutes of inactivity.</p>';
+  },600000);
+}
+for(const ev of ['click','keydown','touchstart'])document.addEventListener(ev,resetIdle);
+
+/* ---- admin panel (the server decides who may see this data) ---- */
+async function loadAdmin(){
+  if(!(me&&me.role==='admin'))return;
+  const [u,l]=await Promise.all([api('/api/admin/users'),api('/api/admin/log')]);
+  if(u.ok)$('ulist').innerHTML=(u.data.users||[]).map(x=>'<div class="urow"><span>'+esc(x.username)+'<span class="badge">'+(x.role==='admin'?'Admin':'User')+'</span></span>'+(x.username===me.user?'<small class="note">you</small>':'<button type="button" class="mini" data-id="'+Number(x.id)+'">Remove</button>')+'</div>').join('');
+  if(l.ok)$('alog').innerHTML='<tr><th>Time</th><th>Event</th><th>User</th><th>Detail</th><th>IP</th></tr>'+(l.data.log||[]).map(a=>'<tr class="'+(a.ok?'':'no')+'"><td>'+esc(new Date(a.at).toLocaleTimeString())+'</td><td>'+esc(a.event)+'</td><td>'+esc(a.username)+'</td><td>'+esc(a.detail||'')+'</td><td>'+esc(a.ip||'')+'</td></tr>').join('');
+}
+$('ulist').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-id]');
+  if(!b)return;
+  const r=await api('/api/admin/remove',{id:Number(b.dataset.id)});
+  $('aerr2').textContent=r.ok?'':(r.data.error||'Could not remove the user.');
+  await loadAdmin();
+});
+$('adminrefresh').onclick=loadAdmin;
+async function refreshMe(){const r=await api('/api/me');me=r.ok&&r.data.user?r.data:(r.ok?r.data:null);renderAuth()}
+function setMode(m){
+  mode=m;
+  $('tablogin').classList.toggle('on',m==='login');$('tabreg').classList.toggle('on',m==='register');
+  $('mtitle').textContent=m==='login'?'Log in':'Sign up';
+  $('asubmit').textContent=m==='login'?'Log in':'Sign up';
+  $('ap').autocomplete=m==='login'?'current-password':'new-password';
+  $('pwrules').hidden=m!=='register';
+  updateRules();
+  $('invwrap').hidden=!(m==='register'&&me&&me.inviteRequired);
+  $('ahint').textContent=m==='register'?'Sign up with your email address and a strong password.':'Log in to add live reputation checks (VirusTotal and Google Safe Browsing) to your link results.';
+  $('aerr').textContent='';
+}
+function openModal(m){setMode(m||'login');$('modal').hidden=false;$('au').focus()}
+function closeModal(){$('modal').hidden=true;$('ap').value='';updateRules();$('loginbtn').focus()}
+$('loginbtn').onclick=()=>openModal('login');
+$('signupbtn').onclick=()=>openModal('register');
+
+/* ---- live password checklist for sign up ---- */
+const PW_RULES={len:p=>p.length>=12,low:p=>/[a-z]/.test(p),up:p=>/[A-Z]/.test(p),num:p=>/[0-9]/.test(p),sym:p=>/[^A-Za-z0-9]/.test(p)};
+function updateRules(){
+  const p=$('ap').value;
+  for(const li of $('pwrules').children)li.classList.toggle('ok',PW_RULES[li.dataset.r](p));
+}
+$('ap').addEventListener('input',updateRules);
+$('tablogin').onclick=()=>setMode('login');
+$('tabreg').onclick=()=>setMode('register');
+$('aclose').onclick=closeModal;
+$('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').hidden)closeModal()});
+$('authform').onsubmit=async e=>{
+  e.preventDefault();$('aerr').textContent='';
+  const body={email:$('au').value.trim().toLowerCase(),password:$('ap').value};
+  if(mode==='register'&&me&&me.inviteRequired)body.invite=$('ai').value.trim();
+  if(!body.email||!body.password){$('aerr').textContent='Enter your email address and password.';return}
+  if(mode==='register'){
+    if(!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(body.email)){$('aerr').textContent='Please enter a valid email address.';return}
+    if(!Object.values(PW_RULES).every(f=>f(body.password))){$('aerr').textContent='Please meet all the password requirements listed below.';return}
+  }
+  $('asubmit').disabled=true;
+  const r=await api(mode==='login'?'/api/login':'/api/register',body);
+  $('asubmit').disabled=false;
+  if(!r.ok){
+    let m;
+    if(r.status===0)m='Could not reach the server. Make sure the app is running (npm run dev) and that you opened the address it printed.';
+    else if(r.data&&r.data.error)m=r.data.error+(r.data.detail?' Details: '+r.data.detail:'');
+    else m='The server returned an error (HTTP '+r.status+'). Please try again, or run npm run doctor to check the setup.';
+    $('aerr').textContent=m;return}
+  closeModal();await refreshMe();
+};
+$('logoutbtn').onclick=async()=>{await api('/api/logout',{});me=null;await refreshMe()};
+
+$('check').onclick=()=>show($('msg').value);
+$('ex1').onclick=()=>{$('msg').value='Dear customer, your PayPal account has been suspended. Verify now within 24 hours or it will be closed. Confirm your password and card number here: http://paypa1-secure-login.xyz/verify';show($('msg').value)};
+$('ex2').onclick=()=>{$('msg').value='Hi Sara, the study group moved to 4 pm in room 12. Notes are here: https://docs.google.com/document/d/example. See you there!';show($('msg').value)};
+
+const KNOW=[
+["Check the real sender","The display name can say anything. Look at the full email address, and be wary if it does not match the company."],
+["Preview links first","Hover over a link on a computer, or press and hold on a phone, to see where it really goes before you tap."],
+["Never share codes","Banks and companies never ask for your password, PIN or one-time code by message or phone call."],
+["Turn on MFA","A second step, like a code from an app, stops most account takeovers even if your password is stolen."],
+["One password per account","Reusing a password means one leak opens many doors. A password manager makes unique passwords easy."],
+["Pause when rushed","Urgency and threats are tactics. Stop, then check using the official website or a phone number you already trust."],
+["Be careful with attachments","Do not open files you did not expect, especially .exe or .zip files, or any that ask you to enable macros."],
+["If you clicked, act fast","Change the password, turn on MFA, tell your bank or IT team if needed, and watch the account for odd activity."],
+["Use long passphrases","Four or more random words are easier to remember and harder to guess than a short, complicated password."],
+["Check for data leaks","A breach-checking service such as Have I Been Pwned shows whether your email appeared in a known leak."],
+["Prefer app-based MFA","Authenticator apps are safer than text-message codes, which can be intercepted or hijacked."],
+["Keep software updated","Updates fix security holes that attackers actively use. Turn on automatic updates."],
+["Lock your devices","Use a screen lock and a find-my-device feature so a lost phone is not an open door."],
+["Back up important files","Keep a copy offline or in the cloud so ransomware or a failed drive cannot take everything."],
+["Be careful on public Wi-Fi","Avoid banking on open networks. Use mobile data or a trusted VPN instead."],
+["Log out on shared computers","Always sign out and close the browser on library, lab or friends computers."],
+["Same trick, three channels","Phishing is email, smishing is text and vishing is a phone call. The channel changes, the pressure does not."],
+["Watch out for QR codes","A QR code can lead to a fake site. Check the address that appears before you sign in."],
+["Fake support calls","Real companies do not call out of the blue to say your computer is infected."],
+["Too good to be true","Unbelievable prices, jobs or prizes are common bait. Slow down and check."],
+["Verify money requests","If a boss or relative urgently asks for money or gift cards, confirm by calling them first."],
+["Read the website address","Check the exact spelling and https. A padlock alone does not prove a site is safe."],
+["Limit what you share online","Scammers use public details like your birthday and workplace to sound convincing."],
+["Report and tell others","Reporting scams to your email provider or the authorities helps protect other people."],
+["Trust your instincts","If something feels off, it probably is. It is always fine to stop and ask someone you trust."]
+];
+let ki=0;
+function renderKnow(){
+  const k=KNOW[ki];
+  $('kgrid').innerHTML=`<div class="card kone"><span class="num">${ki+1}</span><h3>${esc(k[0])}</h3><p>${esc(k[1])}</p><div class="meter" style="color:var(--ac)"><i style="width:${(ki+1)/KNOW.length*100}%"></i></div></div>`;
+  $('setn').textContent='Tip '+(ki+1)+' of '+KNOW.length;
+}
+$('newset').onclick=()=>{ki=(ki+1)%KNOW.length;renderKnow()};
+$('kprev').onclick=()=>{ki=(ki-1+KNOW.length)%KNOW.length;renderKnow()};
+renderKnow();
+
+let ti=Math.floor(Math.random()*KNOW.length);
+function showTip(){$('tipn').textContent='Tip '+(ti+1)+' of '+KNOW.length;$('tiptext').textContent=KNOW[ti][0]+': '+KNOW[ti][1]}
+$('tipbtn').onclick=()=>{
+  const open=$('tip').hidden;
+  $('tip').hidden=!open;$('tipbtn').setAttribute('aria-expanded',open);
+  if(open)showTip();
+};
+$('tipnext').onclick=()=>{ti=(ti+1)%KNOW.length;showTip()};
+$('tipclose').onclick=()=>{$('tip').hidden=true;$('tipbtn').setAttribute('aria-expanded',false);$('tipbtn').focus()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('tip').hidden)$('tipclose').click()});
+refreshMe();
+</script>
+</body>
+</html>
